@@ -1,0 +1,6 @@
+.oracle/
+.oci/
+__pycache__/
+*.pyc
+.env*
+*.pem
