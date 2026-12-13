@@ -1,8 +1,6 @@
 name: Allocate Oracle production VM
 
 on:
-  schedule:
-    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -39,6 +37,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'oracle_*_test.py'
         env:
           PYTHONDONTWRITEBYTECODE: '1'
+      - name: Test Cloudflare dispatch guards
+        run: node --test infra/oracle/cloudflare/trigger.test.mjs
       - name: Check or attempt one allocation
         run: python scripts/oracle/retry_github.py
         env:

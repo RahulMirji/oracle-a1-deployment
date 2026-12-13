@@ -4,9 +4,12 @@ This repository contains the allocation stage for the rahulmirji.com deployment.
 It requests one Ubuntu 24.04 ARM instance in Mumbai with **2 OCPUs, 12 GB RAM,
 and one 200 GB boot disk**. It uses the existing, approved Oracle network.
 
-GitHub Actions makes at most one allocation request per scheduled job, about every
-five minutes. Jobs exit after each capacity rejection; they do not hold a sleeping
-runner. Standard hosted runners in public repositories are free:
+Cloudflare Cron dispatches this GitHub workflow about every three minutes.
+GitHub Actions makes at most one allocation request per job. Jobs exit after a
+capacity rejection or when the saved backoff has not elapsed. The core waits at
+least 180 seconds after a rejection, and runner startup adds time, so some clock
+ticks do not make an Oracle launch request. Standard hosted runners in public
+repositories are free:
 https://docs.github.com/en/actions/concepts/billing-and-usage
 
 ## State, credentials, and duplicate prevention
@@ -20,7 +23,7 @@ https://docs.github.com/en/actions/concepts/billing-and-usage
   within the free 200 GB storage allowance.
 - Only explicit host-capacity rejections and HTTP 429 permit another attempt.
   Timeouts or uncertain launch responses stop for inspection.
-- Workflows run only on the schedule or an owner's manual dispatch. They do not
+- Workflows run only on an authorized dispatch. They do not
   run on pull requests. Public logs omit instance IDs and the administrator IP.
 
 ## Email and automatic stop
@@ -51,10 +54,17 @@ Required Secrets: `ORACLE_AUTH_JSON`, `ORACLE_SSH_PUBLIC_KEY`,
 To pause, disable the workflow in Actions. Do not clear a pending launch or
 terminal ledger without inspecting Oracle inventory first.
 
-GitHub schedules can be delayed or dropped under load. Public repository
-schedules also disable after 60 days without repository activity; they then
-require an owner to re-enable them. This is not a guaranteed perpetual service:
-https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
+Cloudflare is the production clock; this workflow has no native GitHub Cron
+schedule. Its `workflow_dispatch` trigger avoids the inactivity policy for native
+GitHub schedules. The clock skips busy jobs and stops dispatching when this
+workflow disables itself. Clock source and operations are under
+`infra/oracle/cloudflare/`.
+
+The clock uses 480 invocations per day on Cloudflare Workers Free, without a paid
+subscription. First production Cron execution used 2 ms CPU and successfully
+started a GitHub job. Cloudflare configuration changes can take up to 15 minutes
+to propagate:
+https://developers.cloudflare.com/workers/configuration/cron-triggers/
 
 No paid runners, artifacts, or paid storage are used. Python dependency caching
 uses the repository's included cache allowance.
